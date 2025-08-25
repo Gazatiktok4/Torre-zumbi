@@ -1,0 +1,209 @@
+-- Painel Zombie - Gazatiktok4
+-- Serviços
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "PainelZombie"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+-- Frame principal
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 250, 0, 240)
+frame.Position = UDim2.new(0.05, 0, 0.3, 0)
+frame.BackgroundColor3 = Color3.fromRGB(0,0,0)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+
+-- Borda colorida que muda de cor lentamente
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Thickness = 3
+uiStroke.Parent = frame
+
+local hue = 0
+RunService.RenderStepped:Connect(function()
+    hue = (hue + 0.005) % 1
+    uiStroke.Color = Color3.fromHSV(hue, 1, 1)
+end)
+
+-- Título
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,40)
+title.BackgroundTransparency = 1
+title.Text = "Painel Zombie"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 22
+title.Parent = frame
+
+-- Subtítulo
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1,0,0,20)
+subtitle.Position = UDim2.new(0,0,0,35)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "Gazatiktok4"
+subtitle.TextColor3 = Color3.fromRGB(150,150,150)
+subtitle.Font = Enum.Font.SourceSansItalic
+subtitle.TextSize = 14
+subtitle.Parent = frame
+
+-- Arrastar painel segurando o título
+local dragging, dragStart, startPos
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Função botão ON/OFF
+local function criarBotao(nome, emoji, posY, callback)
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(0.9,0,0,30)
+    container.Position = UDim2.new(0.05,0,0,posY)
+    container.BackgroundTransparency = 1
+    container.Parent = frame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.6,0,1,0)
+    label.BackgroundTransparency = 1
+    label.Text = nome .. " " .. emoji
+    label.TextColor3 = Color3.fromRGB(255,255,255)
+    label.Font = Enum.Font.SourceSansBold
+    label.TextSize = 18
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = container
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(0.3,0,1,0)
+    button.Position = UDim2.new(0.7,0,0,0)
+    button.Text = "[OFF]"
+    button.BackgroundColor3 = Color3.fromRGB(170,0,0)
+    button.TextColor3 = Color3.fromRGB(255,255,255)
+    button.Font = Enum.Font.SourceSansBold
+    button.TextSize = 16
+    button.Parent = container
+
+    local ativo = false
+    button.MouseButton1Click:Connect(function()
+        ativo = not ativo
+        if ativo then
+            button.Text = "[ON]"
+            button.BackgroundColor3 = Color3.fromRGB(0,170,0)
+        else
+            button.Text = "[OFF]"
+            button.BackgroundColor3 = Color3.fromRGB(170,0,0)
+        end
+        callback(ativo)
+    end)
+end
+
+-- Função Hitbox Expander 🧟‍♂️
+local function expandHitbox(model, size)
+    if model and model:FindFirstChild("HumanoidRootPart") then
+        local part = model.HumanoidRootPart
+        part.Size = size
+        part.CanCollide = false
+        part.Transparency = 0.7
+        part.Material = Enum.Material.Neon
+        part.BrickColor = BrickColor.new("Really red")
+    end
+end
+
+-- ESP 🎯
+local function toggleESP(model, enabled)
+    if model:IsA("Model") and model:FindFirstChild("HumanoidRootPart") then
+        local highlight = model:FindFirstChild("Highlight") or Instance.new("Highlight", model)
+        highlight.FillColor = Color3.fromRGB(0,255,0)
+        highlight.OutlineColor = Color3.fromRGB(255,255,255)
+        highlight.Enabled = enabled
+    end
+end
+
+-- Conexões
+local hitboxConnection
+local espConnection
+
+-- Botão Hitbox Zombie 🧟‍♂️
+criarBotao("Hitbox Zombie", "🧟‍♂️", 70, function(ativo)
+    local function aplicar(zombie)
+        expandHitbox(zombie, ativo and Vector3.new(10,10,10) or Vector3.new(2,2,1))
+    end
+
+    local zGroup = workspace:WaitForChild("AliveZombies")
+    for _, z in pairs(zGroup:GetChildren()) do aplicar(z) end
+    if hitboxConnection then hitboxConnection:Disconnect() end
+    hitboxConnection = zGroup.ChildAdded:Connect(function(z) task.wait(0.1) aplicar(z) end)
+end)
+
+-- Botão ESP 🎯
+criarBotao("ESP", "🎯", 110, function(ativo)
+    local function aplicar(zombie)
+        toggleESP(zombie, ativo)
+    end
+    local zGroup = workspace:WaitForChild("AliveZombies")
+    for _, z in pairs(zGroup:GetChildren()) do aplicar(z) end
+    if espConnection then espConnection:Disconnect() end
+    espConnection = zGroup.ChildAdded:Connect(function(z) task.wait(0.1) aplicar(z) end)
+end)
+
+-- Botão TpWalk 🏃‍♂️
+local normalSpeed = 16
+local fastSpeed = 50
+criarBotao("TpWalk", "🏃‍♂️", 150, function(ativo)
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if humanoid then humanoid.WalkSpeed = ativo and fastSpeed or normalSpeed end
+    player.CharacterAdded:Connect(function(char)
+        local hum = char:WaitForChild("Humanoid")
+        task.wait(0.2)
+        hum.WalkSpeed = ativo and fastSpeed or normalSpeed
+    end)
+end)
+
+-- Botão Jump Power 🦘
+criarBotao("Jump Power", "🦘", 190, function(ativo)
+    local function aplicar(hum)
+        if hum then
+            hum.JumpPower = ativo and 70 or 50 -- pulo maior
+            hum.UseJumpPower = true
+        end
+    end
+
+    -- Aplica ao humanoid atual
+    aplicar(player.Character and player.Character:FindFirstChildOfClass("Humanoid"))
+
+    -- Aplica ao humanoid de novos personagens
+    player.CharacterAdded:Connect(function(char)
+        local hum = char:WaitForChild("Humanoid")
+        task.wait(0.2)
+        aplicar(hum)
+    end)
+
+    -- Gravidade suave enquanto estiver no ar
+    RunService.RenderStepped:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if ativo and root and hum then
+            if not hum.FloorMaterial then -- se estiver no ar
+                root.Velocity = Vector3.new(root.Velocity.X, root.Velocity.Y - 2, root.Velocity.Z) -- força descendente suave
+            end
+        end
+    end)
+end)
